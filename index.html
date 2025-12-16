@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Triangular Trade & Chattel Slavery</title>
+    
+    <!-- Tailwind CSS (Styling) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM (Core Library) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel (To compile JSX in the browser) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        /* LMS Compatibility Fixes */
+        body, html { margin: 0; padding: 0; height: 100%; width: 100%; }
+        #root { height: 100%; }
+        
+        /* Smooth animations for the map elements */
+        .map-element { transition: all 0.3s ease; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Icons (Inline SVGs to remove external dependencies) ---
+        const IconBase = ({ size = 24, className = "", children }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {children}
+            </svg>
+        );
+
+        const Play = (props) => <IconBase {...props}><polygon points="5 3 19 12 5 21 5 3"></polygon></IconBase>;
+        const Pause = (props) => <IconBase {...props}><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></IconBase>;
+        const Info = (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></IconBase>;
+        const X = (props) => <IconBase {...props}><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></IconBase>;
+        const Anchor = (props) => <IconBase {...props}><circle cx="12" cy="5" r="3"></circle><line x1="12" y1="22" x2="12" y2="8"></line><path d="M5 12H2a10 10 0 0 0 20 0h-3"></path></IconBase>;
+        const Wind = (props) => <IconBase {...props}><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"></path><path d="M9.6 4.6A2 2 0 1 1 11 8H2"></path><path d="M12.6 19.4A2 2 0 1 0 14 16H2"></path></IconBase>;
+        const Box = (props) => <IconBase {...props}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></IconBase>;
+        const Users = (props) => <IconBase {...props}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></IconBase>;
+        const Wheat = (props) => <IconBase {...props}><path d="M2 22 12 12"/><path d="m19 19-3-3"/><path d="M22 2 2 22"/><path d="m8 8 3-3"/><path d="M16 16 8 8"/><path d="m19 19 3-3"/><path d="m5 5 3-3"/><path d="m16 8 3-3"/><path d="m11 11 3-3"/></IconBase>;
+
+
+        const TriangularTradeMap = () => {
+            const [isPlaying, setIsPlaying] = useState(false);
+            const [activeLeg, setActiveLeg] = useState(null);
+            const [selectedRegion, setSelectedRegion] = useState(null);
+            const [showInfoModal, setShowInfoModal] = useState(false);
+
+            // Simplified continent paths for the visualization
+            const paths = {
+                northAmerica: "M 50,50 L 250,20 L 300,150 L 200,250 L 100,200 L 50,50 Z",
+                europe: "M 450,20 L 650,20 L 650,150 L 550,180 L 450,100 Z",
+                africa: "M 480,220 L 650,220 L 600,450 L 500,400 Z",
+                southAmerica: "M 150,300 L 350,300 L 400,500 L 200,550 Z"
+            };
+
+            // Coordinates for the trade routes (approximate centers of regions)
+            const routes = [
+                {
+                id: 1,
+                name: "Europe to Africa",
+                start: { x: 500, y: 100 },
+                end: { x: 540, y: 300 },
+                path: "M 500,120 Q 450,200 540,300",
+                goods: "Finished Goods (Weapons, Cloth)",
+                color: "#3b82f6",
+                description: "Ships sailed from Europe to Africa carrying manufactured goods like guns, cloth, and iron. These items were traded for enslaved African people."
+                },
+                {
+                id: 2,
+                name: "The Middle Passage",
+                start: { x: 540, y: 300 },
+                end: { x: 250, y: 350 }, // Caribbean/Americas
+                path: "M 540,300 Q 400,400 250,350",
+                goods: "Enslaved People (Chattel)",
+                color: "#ef4444",
+                description: "The 'Middle Passage' was the brutal ocean crossing. Enslaved Africans were packed onto ships as 'chattel' (property) and transported to the Caribbean and North America to work on plantations."
+                },
+                {
+                id: 3,
+                name: "Americas to Europe",
+                start: { x: 250, y: 350 },
+                end: { x: 500, y: 100 },
+                path: "M 250,350 Q 300,150 500,120",
+                goods: "Raw Materials (Sugar, Tobacco, Cotton)",
+                color: "#22c55e",
+                description: "The final leg carried agricultural products grown by enslaved labor—sugar, tobacco, cotton, and molasses—back to Europe to be turned into finished products."
+                }
+            ];
+
+            const regionData = {
+                europe: {
+                title: "Europe",
+                content: "The starting point of the Triangular Trade. Merchants here sought to expand their economies by exporting finished mercantile products like weapons, consumer goods, and cloth.",
+                icon: <Box className="w-6 h-6 text-blue-600" />
+                },
+                africa: {
+                title: "West Africa",
+                content: "The site where European goods were exchanged for captives. Unlike indentured servants, these individuals were considered 'chattel'—property for life—from the moment of capture.",
+                icon: <Users className="w-6 h-6 text-red-600" />
+                },
+                americas: {
+                title: "The Americas & Caribbean",
+                content: "The destination for the Middle Passage. Large plantations thrived here on forced labor. Slaves produced sugar, tobacco, and other raw materials for export back to Europe.",
+                icon: <Wheat className="w-6 h-6 text-green-600" />
+                }
+            };
+
+            useEffect(() => {
+                let interval;
+                if (isPlaying) {
+                interval = setInterval(() => {
+                    setActiveLeg((prev) => {
+                    if (prev === null) return 0;
+                    return (prev + 1) % 3;
+                    });
+                }, 3000);
+                } else {
+                clearInterval(interval);
+                setActiveLeg(null);
+                }
+                return () => clearInterval(interval);
+            }, [isPlaying]);
+
+            return (
+                <div className="flex flex-col h-screen bg-slate-50 font-sans text-slate-800">
+                {/* Header */}
+                <header className="bg-slate-900 text-white p-4 shadow-lg flex justify-between items-center z-10 shrink-0">
+                    <div>
+                    <h1 className="text-xl md:text-2xl font-bold">The Triangular Trade & Chattel Slavery</h1>
+                    <p className="text-slate-400 text-sm hidden md:block">Interactive Historical Map</p>
+                    </div>
+                    <div className="flex gap-3">
+                    <button 
+                        onClick={() => setShowInfoModal(true)}
+                        className="flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors text-sm"
+                    >
+                        <Info size={18} />
+                        <span>Key Concepts</span>
+                    </button>
+                    <button 
+                        onClick={() => setIsPlaying(!isPlaying)}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors text-sm font-semibold ${
+                        isPlaying ? 'bg-red-500 hover:bg-red-600' : 'bg-green-500 hover:bg-green-600'
+                        }`}
+                    >
+                        {isPlaying ? <Pause size={18} /> : <Play size={18} />}
+                        <span>{isPlaying ? 'Stop Journey' : 'Start Journey'}</span>
+                    </button>
+                    </div>
+                </header>
+
+                {/* Main Content Area */}
+                <div className="flex-1 flex flex-col md:flex-row relative overflow-hidden">
+                    
+                    {/* Map Container */}
+                    <div className="flex-1 relative bg-blue-50 cursor-move md:cursor-default overflow-auto">
+                    {/* Simple Map Background using SVG */}
+                    <svg viewBox="0 0 800 600" className="w-full h-full min-w-[800px] min-h-[600px] absolute top-0 left-0">
+                        <defs>
+                        <filter id="shadow">
+                            <feDropShadow dx="2" dy="2" stdDeviation="3" floodColor="#000" floodOpacity="0.2" />
+                        </filter>
+                        <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+                        </marker>
+                        </defs>
+
+                        {/* Ocean Texture Pattern */}
+                        <pattern id="ocean" x="0" y="0" width="100" height="100" patternUnits="userSpaceOnUse">
+                        <circle cx="50" cy="50" r="2" fill="#93c5fd" opacity="0.5" />
+                        </pattern>
+                        <rect width="100%" height="100%" fill="url(#ocean)" />
+
+                        {/* Continents */}
+                        <g filter="url(#shadow)">
+                        <path 
+                            d={paths.northAmerica} 
+                            className="fill-emerald-100 stroke-emerald-300 stroke-2 hover:fill-emerald-200 transition-colors cursor-pointer"
+                            onClick={() => setSelectedRegion('americas')}
+                        />
+                        <text x="150" y="150" className="text-xs font-bold fill-emerald-800 opacity-70 pointer-events-none">North America</text>
+                        
+                        <path 
+                            d={paths.southAmerica} 
+                            className="fill-emerald-100 stroke-emerald-300 stroke-2 hover:fill-emerald-200 transition-colors cursor-pointer"
+                            onClick={() => setSelectedRegion('americas')}
+                        />
+                        <text x="250" y="400" className="text-xs font-bold fill-emerald-800 opacity-70 pointer-events-none">Caribbean</text>
+
+                        <path 
+                            d={paths.europe} 
+                            className="fill-amber-100 stroke-amber-300 stroke-2 hover:fill-amber-200 transition-colors cursor-pointer"
+                            onClick={() => setSelectedRegion('europe')}
+                        />
+                        <text x="500" y="80" className="text-xs font-bold fill-amber-800 opacity-70 pointer-events-none">Europe</text>
+
+                        <path 
+                            d={paths.africa} 
+                            className="fill-orange-100 stroke-orange-300 stroke-2 hover:fill-orange-200 transition-colors cursor-pointer"
+                            onClick={() => setSelectedRegion('africa')}
+                        />
+                        <text x="550" y="350" className="text-xs font-bold fill-orange-800 opacity-70 pointer-events-none">Africa</text>
+                        </g>
+
+                        {/* Trade Routes */}
+                        {routes.map((route, index) => (
+                        <g key={route.id} onClick={() => setActiveLeg(index)} className="cursor-pointer group">
+                            {/* Dashed Route Line */}
+                            <path 
+                            d={route.path} 
+                            fill="none" 
+                            stroke={activeLeg === index ? route.color : "#94a3b8"} 
+                            strokeWidth="3" 
+                            strokeDasharray="10,5"
+                            className="transition-colors duration-500"
+                            />
+                            
+                            {/* Arrow Head */}
+                            <path d={route.path} stroke="none" fill="none" markerEnd="url(#arrowhead)" />
+
+                            {/* Animated Ship/Cargo */}
+                            {activeLeg === index && (
+                            <circle r="8" fill={route.color}>
+                                <animateMotion 
+                                dur="3s" 
+                                repeatCount="indefinite" 
+                                path={route.path}
+                                rotate="auto"
+                                />
+                            </circle>
+                            )}
+
+                            {/* Route Label - Appears on Hover */}
+                            <text className="opacity-0 group-hover:opacity-100 transition-opacity text-sm font-bold fill-slate-700 bg-white">
+                            <textPath href={`#path-${index}`} startOffset="50%" textAnchor="middle">
+                                {route.goods}
+                            </textPath>
+                            </text>
+                            {/* Hidden path for text alignment */}
+                            <path id={`path-${index}`} d={route.path} fill="none" stroke="none" />
+                        </g>
+                        ))}
+                    </svg>
+
+                    {/* Interactive Legend / Prompt */}
+                    <div className="absolute bottom-4 left-4 right-4 md:right-auto md:w-80 bg-white/90 backdrop-blur p-4 rounded-lg shadow-xl border border-slate-200">
+                        <h3 className="font-bold text-slate-800 mb-2 flex items-center gap-2">
+                        <Anchor size={16} />
+                        Journey Details
+                        </h3>
+                        {activeLeg !== null ? (
+                        <div className="animate-fadeIn">
+                            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                            Leg {activeLeg + 1}: {routes[activeLeg].name}
+                            </div>
+                            <div className="text-sm font-semibold text-slate-800 mb-2">
+                            Cargo: <span style={{ color: routes[activeLeg].color }}>{routes[activeLeg].goods}</span>
+                            </div>
+                            <p className="text-sm text-slate-600 leading-relaxed">
+                            {routes[activeLeg].description}
+                            </p>
+                        </div>
+                        ) : (
+                        <div className="text-sm text-slate-500 italic">
+                            Click "Start Journey" or click on a trade route line to see details about the trade goods and history.
+                        </div>
+                        )}
+                    </div>
+                    </div>
+
+                    {/* Info Sidebar (Responsive) */}
+                    {selectedRegion && (
+                    <div className="absolute md:relative z-20 top-0 right-0 h-full w-full md:w-80 bg-white shadow-2xl md:shadow-none border-l border-slate-200 p-6 overflow-y-auto animate-slideInRight">
+                        <button 
+                        onClick={() => setSelectedRegion(null)}
+                        className="absolute top-4 right-4 p-2 hover:bg-slate-100 rounded-full"
+                        >
+                        <X size={20} />
+                        </button>
+                        
+                        <div className="mt-8">
+                        <div className="flex items-center gap-3 mb-4">
+                            {regionData[selectedRegion].icon}
+                            <h2 className="text-2xl font-bold text-slate-800">{regionData[selectedRegion].title}</h2>
+                        </div>
+                        <p className="text-slate-600 leading-relaxed mb-6">
+                            {regionData[selectedRegion].content}
+                        </p>
+                        
+                        <div className="bg-blue-50 p-4 rounded-lg border border-blue-100">
+                            <h4 className="text-sm font-bold text-blue-800 mb-2 flex items-center gap-2">
+                            <Wind size={16} />
+                            Historical Context
+                            </h4>
+                            <p className="text-xs text-blue-700">
+                            Triangular trade got its name because ships followed the prevailing winds and currents, creating a triangle-shaped passage across the Atlantic Ocean.
+                            </p>
+                        </div>
+                        </div>
+                    </div>
+                    )}
+                </div>
+
+                {/* Concept Modal */}
+                {showInfoModal && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+                    <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+                        <div className="p-6 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white">
+                        <h2 className="text-xl font-bold text-slate-800">Key Historical Concepts</h2>
+                        <button onClick={() => setShowInfoModal(false)} className="p-2 hover:bg-slate-100 rounded-full">
+                            <X size={20} />
+                        </button>
+                        </div>
+                        
+                        <div className="p-6 space-y-6">
+                        <div className="space-y-2">
+                            <h3 className="text-lg font-bold text-red-600">Chattel Slavery</h3>
+                            <p className="text-slate-600 text-sm leading-relaxed">
+                            A legacy which the United States still bears today. Unlike other forms of servitude, <strong>Chattel Slavery</strong> meant that enslaved people were treated as property (chattel). 
+                            </p>
+                            <ul className="list-disc pl-5 text-sm text-slate-600 space-y-1">
+                            <li>Enslavement was for life.</li>
+                            <li>Status was hereditary (children of slaves were born slaves).</li>
+                            <li>Enslaved people had no legal standing as human beings.</li>
+                            </ul>
+                        </div>
+
+                        <div className="space-y-2">
+                            <h3 className="text-lg font-bold text-blue-600">Indentured Servitude</h3>
+                            <p className="text-slate-600 text-sm leading-relaxed">
+                            While hardships faced by indentured servants were daunting, their situation stood in stark contrast to chattel slavery. Indentured servants typically worked for a set number of years to pay off a debt (often passage to the New World) and eventually regained their freedom.
+                            </p>
+                        </div>
+
+                        <div className="space-y-2">
+                            <h3 className="text-lg font-bold text-green-600">Economic Impact</h3>
+                            <p className="text-slate-600 text-sm leading-relaxed">
+                            As the colonies played an increasing role in the economy, the demands for labor grew. Large plantations in the American south thrived on this forced labor to produce agricultural commodities like sugar and tobacco.
+                            </p>
+                        </div>
+                        </div>
+                        
+                        <div className="p-4 border-t border-slate-100 bg-slate-50 rounded-b-xl">
+                        <button 
+                            onClick={() => setShowInfoModal(false)}
+                            className="w-full py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700 transition-colors font-semibold"
+                        >
+                            Close
+                        </button>
+                        </div>
+                    </div>
+                    </div>
+                )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<TriangularTradeMap />);
+    </script>
+</body>
+</html>
